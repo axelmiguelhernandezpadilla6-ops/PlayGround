@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Keystone Crypt</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#10151c;font-family:Georgia,serif;color:#f7edc8;touch-action:none}canvas{display:block;width:100%;height:100%;image-rendering:auto}.hud{position:fixed;z-index:5;left:50%;top:12px;transform:translateX(-50%);width:min(92vw,780px);height:60px;display:flex;align-items:flex-start;justify-content:space-between;pointer-events:none}.panel{background:rgba(18,24,30,.92);border:2px solid #6b5b3d;border-radius:8px;box-shadow:0 3px 0 #080b0f,0 0 0 1px #b19a62 inset}.hearts{height:42px;padding:8px 10px;font-size:24px;letter-spacing:2px}.bossbar{position:fixed;z-index:5;left:50%;bottom:18px;transform:translateX(-50%);width:min(520px,70vw);height:20px;padding:3px;opacity:0;transition:.25s}.bossbar.show{opacity:1}.bossbar i{display:block;height:10px;width:100%;background:linear-gradient(#e9c85b,#bc3d32);border-radius:3px}.prompt{position:fixed;z-index:5;left:50%;bottom:72px;transform:translateX(-50%);padding:8px 13px;font:bold 16px Georgia;text-align:center;opacity:0;transition:.15s}.prompt.show{opacity:1}.mobile{display:none}.stick,.act{position:fixed;z-index:8;bottom:24px;width:112px;height:112px;border:2px solid rgba(240,221,157,.38);border-radius:50%;background:rgba(15,20,25,.28)}.stick{left:20px}.knob{position:absolute;width:48px;height:48px;left:30px;top:30px;border-radius:50%;border:2px solid rgba(255,246,194,.65);background:rgba(99,77,53,.7)}.act{right:20px;width:94px;height:94px;border-radius:22px;background:rgba(90,54,37,.55);font:900 28px Georgia;color:#f9e7a3}.dash{right:126px;bottom:24px;width:66px;height:66px;border-radius:50%;font-size:13px}@media(pointer:coarse),(max-width:760px){.mobile{display:block}.hud{top:8px}.bossbar{bottom:150px}.prompt{bottom:145px}.hearts{font-size:20px}}@media(max-height:560px){.stick{width:88px;height:88px}.knob{width:42px;height:42px;left:21px;top:21px}.act{width:78px;height:78px}.dash{right:106px}.bossbar{bottom:108px}.prompt{bottom:112px}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas><div class="hud"><div class="panel hearts" id="hearts">♥ ♥ ♥</div><div class="panel hearts" id="key">◇ KEY</div></div><div class="bossbar panel" id="bossbar"><i id="bossfill"></i></div><div class="prompt panel" id="prompt"></div>
+<div class="mobile stick" id="stick"><div class="knob" id="knob"></div></div><button class="mobile act" id="attack">⚔</button><button class="mobile act dash" id="dash">DASH</button>
+<script>
+const c=document.getElementById('game'),x=c.getContext('2d');let W,H,scale;
+function resize(){W=innerWidth;H=innerHeight;c.width=W*c.get?0:1}
+function fit(){W=c.width=innerWidth;H=c.height=innerHeight}
+addEventListener('resize',fit);fit();
+const keys={},touch={x:0,y:0};addEventListener('keydown',e=>{keys[e.key.toLower?e.key.toLowerCase():e.key]=true;if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(e.key.toLowerCase()))e.preventGameDefault?.()});addEventListener('keyup',e=>keys[e.key.toLower?e.key.toLowerCase():e.key]=false);
+let cam={x:0,y:0},t=0,shake=0,state='play',message=0;
+const player={x:0,y:260,r:16,hp:3,max:3,dir:0,inv:0,atk:0,atkCd:0,dx:0,dy:0,dash:0,hasKey:false};
+const boss={x:0,y:-185,r:34,hp:12,max:12,active:false,dead:false,cd:0,hit:0,phase:0};
+const torches=[[-330,-240],[330,-240],[-330,240],[330,240]];
+const pots=[[-170,130],[-120,130],[170,-80],[220,-80],[170,180],[-220,-80]];
+let key={x:-260,y:-40,taken:false},souls=[];
+function rectColl(a,b){return Math.abs(a.x-b.x)<(a.r+b.w/2)&&Math.abs(a.y-b.y)<(a.r+b.h/2)}
+function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
+function moveCircle(o,dx,dy){o.x+=dx;if(Math.abs(o.x)>390-o.r||Math.abs(o.y)>265-o.r)o.x-=dx;o.y+=dy;if(Math.abs(o.y)>265-o.r)o.y-=dy}
+function insideRoom(o){return Math.abs(o.x)<390-o.r&&Math.abs(o.y)<265-o.r}
+function attack(){if(player.atkCd>0||state!='play')return;player.atk=.18;player.atkCd=.38;for(let e of [boss])if(!e.dead&&e.active&&dist(player,e)<74){e.hp--;e.hit=.15;e.x+=(e.x-player.x)*.12;e.y+=(e.y-player.y)*.12;shake=5;if(e.hp<=0){e.dead=true;state='win';message=180}}}
+function dash(){if(player.dash>0||player.inv>.2||state!='play')return;let ax=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+(touch.x),ay=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+(touch.y);if(ax||ay){let l=Math.hypot(ax,ay)||1;player.dx=ax/l;player.dy=ay/l}else{player.dx=Math.cos(player.dir);player.dy=Math.sin(player.dir)}player.dash=.24;player.inv=.45}
+addEventListener('mousedown',e=>{if(e.target.tagName!='BUTTON')attack()});
+document.getElementById('attack').addEventListener('pointerdown',e=>{e.preventDefault();attack()});document.getElementById('dash').addEventListener('pointerdown',e=>{e.preventDefault();dash()});
+const stick=document.getElementById('stick'),knob=document.getElementById('knob');let stickId=null;
+stick.addEventListener('pointerdown',e=>{stickId=e.pointerId;stick.setPointerCapture(e.pointerId);stickMove(e)});stick.addEventListener('pointermove',e=>{if(e.pointerId===stickId)stickMove(e)});function stickMove(e){let r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,l=Math.hypot(dx,dy),m=34;if(l>m){dx=dx/l*m;dy=dy/l*m}knob.style.transform=`translate(${dx}px,${dy}px)`;touch.x=dx/m;touch.y=dy/m}function stickEnd(){stickId=null;touch.x=touch.y=0;knob.style.transform=''}stick.addEventListener('pointerup',stickEnd);stick.addEventListener('pointercancel',stickEnd);
+function collidePots(dx,dy){for(let p of pots){p.r=18;if(p.dead)continue;let ox=p.x,oy=p.y;p.x+=dx;p.y+=dy;if(dist(player,p)<player.r+p.r){player.x-=dx;player.y-=dy}p.x=ox;p.y=oy}}
+function update(dt){t+=dt;if(state=='win'){message-=dt*60;if(message<0){}return}player.inv=Math.max(0,player.inv-dt);player.atk=Math.max(0,player.atk-dt);player.atkCd=Math.max(0,player.atkCd-dt);player.dash=Math.max(0,player.dash-dt);
+let ax=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+touch.x,ay=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+touch.y;if(keys[' ']||keys.j)attack();if(keys.shift||keys.k)dash();let l=Math.hypot(ax,ay);if(l>1){ax/=l;ay/=l}if(ax||ay)player.dir=Math.atan2(ay,ax);let sp=player.dash>0?300:150;if(player.dash>0){ax=player.dx;ay=player.dy;sp=360}moveCircle(player,ax*sp*dt,ay*sp*dt);collidePots(ax*sp*dt,ay*sp*dt);
+for(let p of pots){if(p.dead||player.atk<=0)continue;if(dist(player,p)<player.r+24&&Math.abs(Math.atan2(p.y-player.y,p.x-player.x)-player.dir)<1.0){p.dead=true;for(let i=0;i<5;i++)souls.push({x:p.x,y:p.y,vx:(Math.random-.5)*3,vy:(Math.random-.5)*3,life:35})}}
+if(!key.taken&&dist(player,key)<30){key.taken=true;player.hasKey=true;document.getElementById('key').textContent='◆ KEY';}
+if(Math.abs(player.x)<55&&player.y<-265){if(!player.hasKey){showPrompt('THE GREAT DOOR IS LOCKED')}else{boss.active=true}}
+if(!boss.dead&&boss.active){document.getElementById('bossbar').classList.add('show');boss.hit=Math.max(0,boss.hit-dt);boss.cd-=dt;let a=Math.atan2(player.y-boss.y,player.x-boss.x);let rr=dist(player,boss)<100?-.1:1;if(player.dash<=0){}boss.phase+=dt*(boss.hp<6?1.8:1);boss.x+=Math.cos(a)*((boss.hp<6?92:64)+Math.sin(boss.phase*3)*15)*dt;boss.y+=Math.sin(a)*((boss.hp<6?92:64)+Math.sin(boss.phase*3)*15)*dt;if(Math.abs(boss.x)>355)boss.x=Math.sign(boss.x)*355;if(Math.abs(boss.y)>230)boss.y=Math.sign(boss.y)*230;
+ if(boss.cd<=0){boss.cd=boss.hp<6?.85:1.25;let n=boss.hp<6?5:3;for(let i=0;i<n;i++){let ang=a+(i-(n-1)/2)*.22;souls.push({x:boss.x,y:boss.y,vx:Math.cos(ang)*(boss.hp<6?190:150),vy:Math.sin(ang)*(boss.hp<6?190:150),life:180,enemy:true,r:7})}}}
+else document.getElementById('bossbar').classList.remove('show');
+for(let i=souls.length-1;i>=0;i--){let s=souls[i];s.life-=dt*60;if(s.enemy){s.x+=s.vx*dt;s.y+=s.vy*dt;if(Math.abs(s.x)>400||Math.abs(s.y)>280)s.life=0;if(player.inv<=0&&dist(player,s)<player.r+(s.r||4)){player.hp--;player.inv=1.2;shake=8;if(player.hp<=0){state='dead';message=240}}}else{s.x+=s.vx;s.y+=s.vy;s.life--}if(s.life<=0)souls.splice(i,1)}document.getElementById('bossfill').style.width=(boss.hp/boss.max*100)+'%';document.getElementById('hearts').textContent='♥ '.repeat(Math.max(0,player.hp)).trim()||'♡';
+shake*=.88;if(state=='dead'){message-=dt*60}}
+let prompt=0;function showPrompt(s){let q=document.getElementById('prompt');q.textContent=s;q.classList.add('show');prompt=90}function clearPrompt(){if(prompt>0){prompt-=1;if(prompt==0)document.getElementById('prompt').classList.remove('show')}}
+function draw(){clearPrompt();let sx=shake?(Math.random-.5)*shake:0,sy=shake?(Math.random-.5)*shake:0;cam.x=player.x*.12;cam.y=player.y*.12;x.save();x.translate(W/2-sx,H/2-sy);x.scale(Math.min(W/920,H/650),Math.min(W/920,H/650));x.translate(-cam.x,-cam.y);
+// floor
+x.fillStyle='#5a5a46';x.fillRect(-420,-295,840,590);for(let iy=-260;iy<280;iy+=48)for(let ix=-390;ix<420;ix+=48){x.fillStyle=((ix/48+iy/48)&1)?'#62624c':'#595943';x.fillRect(ix,iy,46,46)}
+// wall
+x.fillStyle='#242a2a';x.fillRect(-430,-305,860,40);x.fillRect(-430,265,860,40);x.fillRect(-430,-305,40,610);x.fillRect(390,-305,40,610);x.fillStyle='#3b3d32';for(let i=-390;i<390;i+=48){x.fillRect(i,-303,44,12);x.fillRect(i,283,44,12)}for(let i=-265;i<265;i+=48){x.fillRect(-420,i,12,44);x.fillRect(408,i,12,44)}
+// door
+x.fillStyle='#151719';x.fillRect(-58,-305,116,42);x.fillStyle='#4a3024';x.fillRect(-44,-302,88,34);x.strokeStyle='#8b7050';x.lineWidth=5;x.beginPath();x.moveTo(-44,-285);x.lineTo(44,-285);x.stroke();x.fillStyle='#d1b66a';x.fillRect(-7,-292,14,20);x.beginPath();x.arc(0,-278,5,0,7);x.fill();
+// torches
+for(let p of torches){let f=.8+Math.sin(t*8+p[0])*0.15;x.fillStyle='#3e2417';x.fillRect(p[0]-4,p[1]-5,8,16);x.fillStyle='#f59d32';x.beginPath();x.arc(p[0],p[1]-8,10*f,0,7);x.fill();x.fillStyle='#fff09a';x.beginPath();x.arc(p[0],p[1]-9,5*f,0,7);x.fill()}
+// pots
+for(let p of pots){if(p.dead)continue;x.fillStyle='#3a2921';x.beginPath();x.ellipse(p.x,p.y+9,16,8,0,0,7);x.fill();x.fillStyle='#9b4f35';x.beginPath();x.ellipse(p.x,p.y,16,18,0,0,7);x.fill();x.fillStyle='#bd704b';x.fillRect(p.x-12,p.y-12,24,5)}
+// key
+if(!key.taken){x.fillStyle='rgba(255,220,96,.2)';x.beginPath();x.arc(key.x,key.y,24+Math.sin(t*4)*3,0,7);x.fill();x.fillStyle='#e2c45c';x.beginPath();x.arc(key.x-7,key.y,7,0,7);x.fill();x.fillStyle='#f5df79';x.fillRect(key.x,key.y-3,24,6);x.fillRect(key.x+16,key.y+3,5,8);x.fillRect(key.x+7,key.y+3,5,8)}
+// souls
+for(let s of souls){x.fillStyle=s.enemy?'#e05a3d':'#ffd85b';x.beginPath();x.arc(s.x,s.y,s.r||3,0,7);x.fill()}
+// boss
+if(boss.active&&!boss.dead){x.save();x.translate(boss.x,boss.y);x.fillStyle=boss.hit?'#f7dfb0':'#7a2e32';x.beginPath();x.arc(0,0,boss.r,0,7);x.fill();x.fillStyle='#35191d';x.beginPath();x.moveTo(-27,-15);x.lineTo(-38,-42);x.lineTo(-12,-27);x.lineTo(0,-48);x.lineTo(12,-27);x.lineTo(38,-42);x.lineTo(27,-15);x.fill();x.fillStyle='#f3c95d';x.beginPath();x.arc(-12,-5,5,0,7);x.arc(12,-5,5,0,7);x.fill();x.fillStyle='#160e10';x.beginPath();x.arc(-12,-4,2,0,7);x.arc(12,-4,2,0,7);x.fill();x.restore()}
+// player
+x.save();x.translate(player.x,player.y);if(player.inv>0&&Math.floor(t*20)%2)x.globalAlpha=.35;x.rotate(player.dir);x.fillStyle='#283548';x.beginPath();x.arc(0,0,17,0,7);x.fill();x.fillStyle='#d7a85b';x.fillRect(-10,-11,20,22);x.fillStyle='#7da9b3';x.fillRect(-11,-15,22,7);x.fillStyle='#f3ddaa';x.beginPath();x.arc(2,0,9,0,7);x.fill();x.fillStyle='#4b3428';x.fillRect(-7,-9,5,18);
+if(player.atk>0){x.strokeStyle='#fff1b2';x.lineWidth=7;x.beginPath();x.arc(0,0,42,-.9,1);x.stroke();x.strokeStyle='#e7c76d';x.lineWidth=3;x.beginPath();x.moveTo(10,0);x.lineTo(48,0);x.stroke()}x.restore();
+x.restore();
+if(state=='dead'||state=='win'){x.fillStyle='rgba(10,13,16,.72)';x.fillRect(0,0,W,H);x.fillStyle='#f6ecc8';x.textAlign='center';x.font='bold 42px Georgia';x.fillText(state=='win'?'CRYPT CLEARED':'FALLEN',W/2,H/2-10);x.font='18px Georgia';x.fillText(state=='win'?(player.hp+' hearts remaining'):'Press R to rise again',W/2,H/2+28)}
+if(state=='dead'||state=='win'){if(keys.r||state=='win'&&keys.enter)location.reload()}}
+function loop(now){let dt=Math.min(.033,(now-last)/1000||0);last=now;update(dt);draw();requestAnimationFrame(loop)}let last=performance.now();requestAnimationFrame(loop);
+</script></body></html>
