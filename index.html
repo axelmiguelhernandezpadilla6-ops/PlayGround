@@ -22,6 +22,9 @@ const boss={x:0,y:-185,r:34,hp:12,max:12,active:false,dead:false,cd:0,hit:0,phas
 const torches=[[-330,-240],[330,-240],[-330,240],[330,240]];
 const pots=[[-170,130],[-120,130],[170,-80],[220,-80],[170,180],[-220,-80]];
 let key={x:-260,y:-40,taken:false},souls=[];
+const objective=document.createElement('div');
+objective.style.cssText='position:fixed;z-index:6;left:50%;top:82px;transform:translateX(-50%);padding:7px 12px;border:1px solid rgba(177,154,98,.7);border-radius:6px;background:rgba(18,24,30,.82);font:16px Georgia;color:#f7edc8;text-align:center;pointer-events:none';
+objective.textContent='Find the golden key';document.body.appendChild(objective);
 function rectColl(a,b){return Math.abs(a.x-b.x)<(a.r+b.w/2)&&Math.abs(a.y-b.y)<(a.r+b.h/2)}
 function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
 function moveCircle(o,dx,dy){o.x+=dx;if(Math.abs(o.x)>390-o.r||Math.abs(o.y)>265-o.r)o.x-=dx;o.y+=dy;if(Math.abs(o.y)>265-o.r)o.y-=dy}
@@ -36,8 +39,8 @@ function collidePots(dx,dy){for(let p of pots){p.r=18;if(p.dead)continue;let ox=
 function update(dt){t+=dt;if(state=='win'){message-=dt*60;if(message<0){}return}player.inv=Math.max(0,player.inv-dt);player.atk=Math.max(0,player.atk-dt);player.atkCd=Math.max(0,player.atkCd-dt);player.dash=Math.max(0,player.dash-dt);
 let ax=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+touch.x,ay=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+touch.y;if(keys[' ']||keys.j)attack();if(keys.shift||keys.k)dash();let l=Math.hypot(ax,ay);if(l>1){ax/=l;ay/=l}if(ax||ay)player.dir=Math.atan2(ay,ax);let sp=player.dash>0?300:150;if(player.dash>0){ax=player.dx;ay=player.dy;sp=360}moveCircle(player,ax*sp*dt,ay*sp*dt);collidePots(ax*sp*dt,ay*sp*dt);
 for(let p of pots){if(p.dead||player.atk<=0)continue;if(dist(player,p)<player.r+24&&Math.abs(Math.atan2(p.y-player.y,p.x-player.x)-player.dir)<1.0){p.dead=true;for(let i=0;i<5;i++)souls.push({x:p.x,y:p.y,vx:(Math.random-.5)*3,vy:(Math.random-.5)*3,life:35})}}
-if(!key.taken&&dist(player,key)<30){key.taken=true;player.hasKey=true;document.getElementById('key').textContent='◆ KEY';}
-if(Math.abs(player.x)<55&&player.y<-265){if(!player.hasKey){showPrompt('THE GREAT DOOR IS LOCKED')}else{boss.active=true}}
+if(!key.taken&&dist(player,key)<30){key.taken=true;player.hasKey=true;document.getElementById('key').textContent='◆ KEY';objective.textContent='Unlock the north door';}
+if(Math.abs(player.x)<55&&player.y<-265){if(!player.hasKey){showPrompt('THE GREAT DOOR IS LOCKED')}else if(!boss.active){boss.active=true;objective.textContent='Defeat the crypt guardian'}}
 if(!boss.dead&&boss.active){document.getElementById('bossbar').classList.add('show');boss.hit=Math.max(0,boss.hit-dt);boss.cd-=dt;let a=Math.atan2(player.y-boss.y,player.x-boss.x);let rr=dist(player,boss)<100?-.1:1;if(player.dash<=0){}boss.phase+=dt*(boss.hp<6?1.8:1);boss.x+=Math.cos(a)*((boss.hp<6?92:64)+Math.sin(boss.phase*3)*15)*dt;boss.y+=Math.sin(a)*((boss.hp<6?92:64)+Math.sin(boss.phase*3)*15)*dt;if(Math.abs(boss.x)>355)boss.x=Math.sign(boss.x)*355;if(Math.abs(boss.y)>230)boss.y=Math.sign(boss.y)*230;
  if(boss.cd<=0){boss.cd=boss.hp<6?.85:1.25;let n=boss.hp<6?5:3;for(let i=0;i<n;i++){let ang=a+(i-(n-1)/2)*.22;souls.push({x:boss.x,y:boss.y,vx:Math.cos(ang)*(boss.hp<6?190:150),vy:Math.sin(ang)*(boss.hp<6?190:150),life:180,enemy:true,r:7})}}}
 else document.getElementById('bossbar').classList.remove('show');
